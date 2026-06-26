@@ -1,0 +1,2081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>DLSS v3 – Distribution Line Survey & Staking</title>
+<style>
+/* ─── DESIGN TOKENS ────────────────────────────────────────────────────────── */
+:root {
+  --bg:        #0f1419;
+  --surface:   #1a2332;
+  --surface2:  #1f2d40;
+  --border:    #2a3d55;
+  --accent:    #f5a623;
+  --accent2:   #e8891a;
+  --primary:   #3b82f6;
+  --secondary: #10b981;
+  --danger:    #ef4444;
+  --text:      #e2e8f0;
+  --text-dim:  #7a9ab8;
+  --text-muted:#4a6a88;
+  --font-ui:   'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --radius:    6px;
+  --radius-lg: 10px;
+  --sh:        0 2px 8px rgba(0,0,0,0.4);
+  --sh-lg:     0 8px 32px rgba(0,0,0,0.6);
+}
+
+/* ─── RESET ─────────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--font-ui); font-size: 14px; }
+button { font-family: inherit; cursor: pointer; border: none; outline: none; }
+input, select, textarea { font-family: inherit; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ─── LAYOUT ─────────────────────────────────────────────────────────────────── */
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+/* TOP BAR */
+#topbar {
+  display: flex; align-items: center; gap: 6px;
+  padding: 0 10px; height: 48px; min-height: 48px;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  box-shadow: var(--sh);
+  z-index: 100;
+}
+#topbar .brand {
+  font-size: 13px; font-weight: 700; letter-spacing: 0.05em;
+  color: var(--accent); white-space: nowrap; margin-right: 4px;
+}
+#topbar .brand span { color: var(--text-dim); font-weight: 400; }
+.tb-sep { width: 1px; height: 24px; background: var(--border); margin: 0 4px; flex-shrink: 0; }
+.tb-btn {
+  display: flex; align-items: center; gap: 5px;
+  padding: 0 10px; height: 32px; border-radius: var(--radius);
+  font-size: 12px; font-weight: 600; letter-spacing: 0.03em;
+  background: var(--surface2); color: var(--text); border: 1px solid var(--border);
+  white-space: nowrap; flex-shrink: 0;
+  transition: background 0.15s, border-color 0.15s;
+}
+.tb-btn:hover { background: var(--border); border-color: var(--text-dim); }
+.tb-btn.accent { background: var(--accent); color: #0f1419; border-color: var(--accent2); }
+.tb-btn.accent:hover { background: var(--accent2); }
+.tb-btn.primary { background: var(--primary); color: #fff; border-color: #2563eb; }
+.tb-btn.primary:hover { background: #2563eb; }
+.tb-btn.success { background: var(--secondary); color: #fff; border-color: #059669; }
+.tb-btn.success:hover { background: #059669; }
+.tb-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.tb-btn svg { flex-shrink: 0; }
+.tb-spacer { flex: 1; }
+.proj-label {
+  font-size: 11px; color: var(--text-dim); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; max-width: 160px;
+}
+
+/* MAIN BODY */
+#main { display: flex; flex: 1; min-height: 0; }
+
+/* LEFT PANEL */
+#sidebar {
+  width: 220px; min-width: 220px;
+  background: var(--surface); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+#sidebar.collapsed { width: 0; min-width: 0; overflow: hidden; }
+.sidebar-header {
+  padding: 10px 12px 6px;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.12em;
+  color: var(--text-muted); text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+}
+.proj-name {
+  padding: 8px 12px; font-size: 13px; font-weight: 600;
+  color: var(--accent); border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.proj-name:hover { color: var(--accent2); }
+
+#lines-list { flex: 1; overflow-y: auto; padding: 4px 0; }
+.line-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 12px; cursor: pointer;
+  transition: background 0.12s;
+  border-left: 3px solid transparent;
+  position: relative;
+}
+.line-item:hover { background: var(--surface2); }
+.line-item.active {
+  background: var(--surface2);
+  border-left-color: var(--accent);
+}
+.line-item .line-dot {
+  width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+}
+.line-item .line-info { flex: 1; min-width: 0; }
+.line-item .line-name {
+  font-size: 12px; font-weight: 600; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.line-item .line-meta {
+  font-size: 10px; color: var(--text-muted); margin-top: 1px;
+}
+.line-item .line-badge {
+  font-size: 9px; font-weight: 700; padding: 1px 5px;
+  border-radius: 10px; background: var(--border); color: var(--text-dim);
+  flex-shrink: 0;
+}
+.line-item .line-del {
+  width: 18px; height: 18px; border-radius: 3px;
+  background: none; color: var(--text-muted); font-size: 13px;
+  display: none; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.line-item:hover .line-del { display: flex; }
+.line-item .line-del:hover { background: var(--danger); color: #fff; }
+.sidebar-footer {
+  padding: 8px 12px; border-top: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.stat-row { display: flex; justify-content: space-between; align-items: center; }
+.stat-label { font-size: 10px; color: var(--text-muted); }
+.stat-value { font-size: 11px; font-weight: 600; color: var(--text-dim); font-family: var(--font-mono); }
+
+/* SKETCH AREA */
+#sketch-wrap {
+  flex: 1; position: relative; overflow: hidden;
+  background: var(--bg);
+}
+#sketch-canvas {
+  position: absolute; top: 0; left: 0;
+  cursor: grab;
+}
+#sketch-canvas.grabbing { cursor: grabbing; }
+#sketch-canvas.crosshair { cursor: crosshair; }
+
+/* FILTER BAR (bottom of sketch) */
+#filter-bar {
+  position: absolute; bottom: 48px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 4px; padding: 5px 8px;
+  background: rgba(26,35,50,0.92); border: 1px solid var(--border);
+  border-radius: 20px; backdrop-filter: blur(8px);
+  box-shadow: var(--sh-lg);
+}
+.filter-btn {
+  padding: 4px 12px; border-radius: 14px; font-size: 11px; font-weight: 600;
+  background: none; color: var(--text-dim); border: 1px solid transparent;
+  transition: all 0.15s;
+}
+.filter-btn.active { background: var(--surface2); color: var(--text); border-color: var(--border); }
+.filter-btn.f-primary.active { color: var(--primary); border-color: var(--primary); }
+.filter-btn.f-secondary.active { color: var(--secondary); border-color: var(--secondary); }
+.filter-btn.f-both.active { color: var(--accent); border-color: var(--accent); }
+
+/* BOTTOM STATUS BAR */
+#statusbar {
+  height: 28px; min-height: 28px;
+  display: flex; align-items: center; gap: 0;
+  background: var(--surface); border-top: 1px solid var(--border);
+  font-size: 10px; font-family: var(--font-mono); color: var(--text-muted);
+  overflow: hidden;
+  z-index: 100;
+}
+.sb-item {
+  padding: 0 10px; border-right: 1px solid var(--border);
+  white-space: nowrap; display: flex; align-items: center; gap: 5px;
+  height: 100%;
+}
+.sb-item span.lbl { color: var(--text-muted); }
+.sb-item span.val { color: var(--text-dim); font-weight: 600; }
+.sb-gps { color: #22c55e; font-size: 9px; }
+
+/* ─── MODALS ──────────────────────────────────────────────────────────────── */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(0,0,0,0.65); backdrop-filter: blur(3px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+}
+.modal-overlay.hidden { display: none; }
+.modal {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); box-shadow: var(--sh-lg);
+  width: 100%; max-width: 400px; max-height: 90vh;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.modal-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.modal-title { font-size: 15px; font-weight: 700; color: var(--text); }
+.modal-close {
+  width: 28px; height: 28px; border-radius: 6px;
+  background: none; color: var(--text-muted); font-size: 18px;
+  display: flex; align-items: center; justify-content: center;
+}
+.modal-close:hover { background: var(--surface2); color: var(--text); }
+.modal-body { flex: 1; overflow-y: auto; padding: 14px 16px; }
+.modal-footer {
+  display: flex; gap: 8px; justify-content: flex-end;
+  padding: 12px 16px; border-top: 1px solid var(--border);
+}
+
+/* FORM ELEMENTS */
+.form-group { margin-bottom: 12px; }
+.form-label {
+  display: block; font-size: 11px; font-weight: 600;
+  color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 4px;
+  text-transform: uppercase;
+}
+.form-control {
+  width: 100%; padding: 8px 10px; border-radius: var(--radius);
+  background: var(--surface2); border: 1px solid var(--border);
+  color: var(--text); font-size: 13px;
+  transition: border-color 0.15s;
+}
+.form-control:focus { border-color: var(--accent); }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.type-toggle { display: flex; gap: 6px; }
+.type-opt {
+  flex: 1; padding: 8px 4px; border-radius: var(--radius);
+  background: var(--surface2); border: 2px solid var(--border);
+  color: var(--text-dim); font-size: 12px; font-weight: 600;
+  text-align: center; cursor: pointer; transition: all 0.15s;
+}
+.type-opt.selected.primary { border-color: var(--primary); color: var(--primary); background: rgba(59,130,246,0.12); }
+.type-opt.selected.secondary { border-color: var(--secondary); color: var(--secondary); background: rgba(16,185,129,0.12); }
+
+/* BTN VARIANTS */
+.btn {
+  padding: 8px 16px; border-radius: var(--radius);
+  font-size: 13px; font-weight: 600; cursor: pointer;
+  border: 1px solid transparent; transition: all 0.15s;
+}
+.btn-accent { background: var(--accent); color: #0f1419; }
+.btn-accent:hover { background: var(--accent2); }
+.btn-ghost { background: none; color: var(--text-dim); border-color: var(--border); }
+.btn-ghost:hover { background: var(--surface2); color: var(--text); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { background: #dc2626; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: #2563eb; }
+.btn-success { background: var(--secondary); color: #fff; }
+.btn-success:hover { background: #059669; }
+
+/* CONTEXT MENU */
+#ctx-menu {
+  position: fixed; z-index: 2000;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); box-shadow: var(--sh-lg);
+  min-width: 180px; padding: 4px;
+  overflow: hidden;
+}
+#ctx-menu.hidden { display: none; }
+.ctx-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px; border-radius: var(--radius);
+  font-size: 12px; color: var(--text); cursor: pointer;
+  transition: background 0.1s;
+}
+.ctx-item:hover { background: var(--surface2); }
+.ctx-item.danger { color: var(--danger); }
+.ctx-item.danger:hover { background: rgba(239,68,68,0.12); }
+.ctx-sep { height: 1px; background: var(--border); margin: 3px 0; }
+.ctx-label {
+  padding: 4px 12px 2px;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.1em;
+  color: var(--text-muted); text-transform: uppercase;
+}
+
+/* POLE INFO TOOLTIP */
+#pole-tooltip {
+  position: fixed; z-index: 1500; pointer-events: none;
+  background: rgba(26,35,50,0.96); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 8px 12px;
+  font-size: 11px; color: var(--text); box-shadow: var(--sh-lg);
+  min-width: 140px; backdrop-filter: blur(6px);
+}
+#pole-tooltip.hidden { display: none; }
+.tip-name { font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+.tip-row { display: flex; justify-content: space-between; gap: 16px; margin-top: 2px; }
+.tip-lbl { color: var(--text-muted); }
+.tip-val { font-weight: 600; }
+
+/* TOAST */
+#toast {
+  position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%);
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 20px; padding: 8px 18px;
+  font-size: 12px; font-weight: 600; color: var(--text);
+  box-shadow: var(--sh-lg); z-index: 3000;
+  opacity: 0; transition: opacity 0.2s;
+  pointer-events: none; white-space: nowrap;
+}
+#toast.show { opacity: 1; }
+
+/* SCROLLBARS */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+/* MOBILE OVERRIDES */
+@media (max-width: 600px) {
+  #sidebar { width: 180px; min-width: 180px; }
+  .proj-label { display: none; }
+  .tb-btn .btn-label { display: none; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TOP BAR -->
+  <div id="topbar">
+    <div class="brand">DLSS<span> v3</span></div>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" id="btn-new-proj" title="New Project">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span class="btn-label">Project</span>
+    </button>
+    <button class="tb-btn accent" id="btn-add-pole" title="Add Pole" disabled>
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="2"/><path d="M8 5v6M5 8h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <span class="btn-label">Add Pole</span>
+    </button>
+    <button class="tb-btn primary" id="btn-add-branch" title="Create Branch" disabled>
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M3 3v10M3 8h10M13 8v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span class="btn-label">Branch</span>
+    </button>
+    <button class="tb-btn success" id="btn-add-guy" title="Add Guy Wire" disabled>
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 2l-5 12M8 2l5 12M3 10h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <span class="btn-label">Guy</span>
+    </button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" id="btn-undo" title="Undo (Ctrl+Z)" disabled>
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 6h7a4 4 0 0 1 0 8H6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 6l3-3M2 6l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <button class="tb-btn" id="btn-redo" title="Redo (Ctrl+Y)" disabled>
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M14 6H7a4 4 0 0 0 0 8h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 6l-3-3M14 6l-3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" id="btn-fit" title="Fit to Screen">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M1 6V2h4M15 6V2h-4M1 10v4h4M15 10v4h-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="tb-spacer"></div>
+    <span class="proj-label" id="proj-label-top">No Project</span>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main">
+
+    <!-- SIDEBAR -->
+    <div id="sidebar">
+      <div class="sidebar-header">Line Manager</div>
+      <div class="proj-name" id="proj-name-display" title="Click to rename">— No Project —</div>
+      <div id="lines-list"></div>
+      <div class="sidebar-footer">
+        <div class="stat-row">
+          <span class="stat-label">Active Line</span>
+          <span class="stat-value" id="stat-active-line">—</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Poles</span>
+          <span class="stat-value" id="stat-poles">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Length</span>
+          <span class="stat-value" id="stat-length">0 m</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Lines</span>
+          <span class="stat-value" id="stat-lines">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SKETCH AREA -->
+    <div id="sketch-wrap">
+      <canvas id="sketch-canvas"></canvas>
+
+      <!-- Filter Bar -->
+      <div id="filter-bar">
+        <button class="filter-btn f-primary" data-filter="primary">Primary</button>
+        <button class="filter-btn f-secondary" data-filter="secondary">Secondary</button>
+        <button class="filter-btn f-both active" data-filter="both">Both</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATUS BAR -->
+  <div id="statusbar">
+    <div class="sb-item">
+      <span class="lbl">LINE</span>
+      <span class="val" id="sb-line">—</span>
+    </div>
+    <div class="sb-item">
+      <span class="lbl">POLES</span>
+      <span class="val" id="sb-poles">0</span>
+    </div>
+    <div class="sb-item">
+      <span class="lbl">SPAN</span>
+      <span class="val" id="sb-spans">0</span>
+    </div>
+    <div class="sb-item">
+      <span class="lbl">DIST</span>
+      <span class="val" id="sb-dist">0 m</span>
+    </div>
+    <div class="sb-item">
+      <span class="sb-gps" id="sb-gps">● GPS</span>
+      <span class="val" id="sb-coord">—</span>
+    </div>
+  </div>
+</div>
+
+<!-- MODALS -->
+
+<!-- New Project Modal -->
+<div class="modal-overlay hidden" id="modal-project">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">New Project</span>
+      <button class="modal-close" data-close="modal-project">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Project Name</label>
+        <input class="form-control" id="proj-name-input" type="text" placeholder="e.g. Feeder 23 – Baybay South" maxlength="80">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Location / Description</label>
+        <input class="form-control" id="proj-loc-input" type="text" placeholder="e.g. Brgy. Gabas, Baybay City, Leyte" maxlength="120">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Main Line Type</label>
+        <div class="type-toggle" id="main-line-type">
+          <div class="type-opt primary selected" data-val="primary">Primary</div>
+          <div class="type-opt secondary" data-val="secondary">Secondary</div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" data-close="modal-project">Cancel</button>
+      <button class="btn btn-accent" id="btn-create-proj">Create Project</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Pole Modal -->
+<div class="modal-overlay hidden" id="modal-pole">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-pole-title">Add Pole</span>
+      <button class="modal-close" data-close="modal-pole">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Pole No.</label>
+          <input class="form-control" id="pole-num" type="text" placeholder="Auto">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Status</label>
+          <select class="form-control" id="pole-status">
+            <option value="proposed">Proposed</option>
+            <option value="existing">Existing</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Pole Type</label>
+        <div class="type-toggle" id="pole-type-toggle">
+          <div class="type-opt primary selected" data-val="primary">Primary</div>
+          <div class="type-opt secondary" data-val="secondary">Secondary</div>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Class</label>
+          <select class="form-control" id="pole-class">
+            <option value="">—</option>
+            <option>Class 1</option><option>Class 2</option><option>Class 3</option>
+            <option>Class 4</option><option>Class 5</option>
+            <option>Class 6</option><option>Class 7</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Height (m)</label>
+          <input class="form-control" id="pole-height" type="number" placeholder="e.g. 12.5">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Material</label>
+        <select class="form-control" id="pole-material">
+          <option value="">—</option>
+          <option>Wood</option><option>Concrete (Spun)</option>
+          <option>Concrete (Rectangular)</option><option>Steel</option>
+          <option>Fiberglass</option><option>Bamboo</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">GPS Coordinate</label>
+        <div style="display:flex;gap:6px">
+          <input class="form-control" id="pole-lat" type="text" placeholder="Latitude" style="flex:1">
+          <input class="form-control" id="pole-lng" type="text" placeholder="Longitude" style="flex:1">
+          <button class="btn btn-success" id="btn-gps-capture" style="padding:0 10px;border-radius:6px;font-size:12px" title="Capture GPS">📍</button>
+        </div>
+        <div id="gps-status" style="font-size:10px;color:var(--text-muted);margin-top:4px"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Elevation (m)</label>
+        <input class="form-control" id="pole-elev" type="text" placeholder="Auto from GPS">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Remarks</label>
+        <textarea class="form-control" id="pole-remarks" rows="2" placeholder="Optional notes..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" data-close="modal-pole">Cancel</button>
+      <button class="btn btn-accent" id="btn-save-pole">Save Pole</button>
+    </div>
+  </div>
+</div>
+
+<!-- Branch Modal -->
+<div class="modal-overlay hidden" id="modal-branch">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Create Branch</span>
+      <button class="modal-close" data-close="modal-branch">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">
+        Branch from: <strong id="branch-from-label" style="color:var(--accent)">—</strong>
+      </p>
+      <div class="form-group">
+        <label class="form-label">Branch Name</label>
+        <input class="form-control" id="branch-name-input" type="text" placeholder="e.g. Branch A">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Branch Type</label>
+        <div class="type-toggle" id="branch-type-toggle">
+          <div class="type-opt primary selected" data-val="primary">Primary</div>
+          <div class="type-opt secondary" data-val="secondary">Secondary</div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" data-close="modal-branch">Cancel</button>
+      <button class="btn btn-primary" id="btn-create-branch">Create Branch</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Pole Modal -->
+<div class="modal-overlay hidden" id="modal-edit-pole">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Edit Pole</span>
+      <button class="modal-close" data-close="modal-edit-pole">✕</button>
+    </div>
+    <div class="modal-body" id="edit-pole-body">
+      <!-- dynamically populated -->
+    </div>
+    <div class="modal-footer" id="edit-pole-footer">
+      <button class="btn btn-danger" id="btn-delete-pole">Delete</button>
+      <div style="flex:1"></div>
+      <button class="btn btn-ghost" data-close="modal-edit-pole">Cancel</button>
+      <button class="btn btn-accent" id="btn-update-pole">Update</button>
+    </div>
+  </div>
+</div>
+
+<!-- Context Menu -->
+<div id="ctx-menu" class="hidden"></div>
+
+<!-- Pole Tooltip -->
+<div id="pole-tooltip" class="hidden">
+  <div class="tip-name" id="tip-name">P1</div>
+  <div class="tip-row"><span class="tip-lbl">Type</span><span class="tip-val" id="tip-type">Primary</span></div>
+  <div class="tip-row"><span class="tip-lbl">Status</span><span class="tip-val" id="tip-status">Proposed</span></div>
+  <div class="tip-row"><span class="tip-lbl">Span</span><span class="tip-val" id="tip-span">—</span></div>
+  <div class="tip-row"><span class="tip-lbl">GPS</span><span class="tip-val" id="tip-gps">—</span></div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════════════
+   DLSS v3 — Distribution Line Survey & Staking System
+   Architecture:
+     State   → app.state (projects, lines, poles, guys, undo stack)
+     Storage → IndexedDB (dlss_v3)
+     Render  → Canvas 2D (vertical layout, top-down flow)
+     UI      → Vanilla JS, no bundler, no framework
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── CONSTANTS ─────────────────────────────────────────────────────────── */
+const DB_NAME    = 'dlss_v3';
+const DB_VERSION = 1;
+const STORE_PROJ = 'projects';
+
+// LINE COLORS (rotate through these for new lines)
+const LINE_COLORS = [
+  '#f5a623','#3b82f6','#10b981','#a855f7',
+  '#f43f5e','#06b6d4','#facc15','#fb923c'
+];
+
+// Sketch layout constants
+const SKETCH = {
+  POLE_SPACING: 90,   // px between poles (vertical)
+  BRANCH_OFFSET: 200, // px horizontal offset for branches
+  MARGIN_TOP:    60,
+  MARGIN_LEFT:   80,
+  POLE_R:        7,   // pole circle radius
+  GUY_LEN:       40,  // guy wire anchor distance
+};
+
+/* ─── STATE ──────────────────────────────────────────────────────────────── */
+const app = {
+  db: null,
+  project: null,      // { id, name, location, createdAt }
+  lines: [],          // [{ id, name, type, color, parentLineId, parentPoleId, order }]
+  poles: [],          // [{ id, lineId, seq, num, type, status, lat, lng, elev, poleClass, height, material, remarks }]
+  guys:  [],          // [{ id, poleId, angleDeg, anchorDist, anchorAngleDeg }]
+
+  activeLineId: null,
+  filter: 'both',     // 'primary' | 'secondary' | 'both'
+
+  // Canvas pan/zoom
+  canvas: { panX: 0, panY: 0, zoom: 1 },
+
+  // Undo/redo
+  undoStack: [],
+  redoStack: [],
+
+  // Selected pole (for branch/guy/context menu)
+  selectedPoleId: null,
+  hoveredPoleId:  null,
+
+  // Insert mode
+  insertAfterPoleId: null,
+  insertBeforePoleId: null,
+
+  // Edit mode
+  editPoleId: null,
+};
+
+/* ─── INDEXEDDB ──────────────────────────────────────────────────────────── */
+function dbOpen() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(STORE_PROJ)) {
+        db.createObjectStore(STORE_PROJ, { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror   = e => reject(e.target.error);
+  });
+}
+
+function dbSave() {
+  if (!app.db || !app.project) return;
+  const rec = {
+    id:       app.project.id,
+    project:  app.project,
+    lines:    app.lines,
+    poles:    app.poles,
+    guys:     app.guys,
+    savedAt:  Date.now(),
+  };
+  const tx = app.db.transaction(STORE_PROJ, 'readwrite');
+  tx.objectStore(STORE_PROJ).put(rec);
+}
+
+function dbLoad(id) {
+  return new Promise((resolve, reject) => {
+    const tx  = app.db.transaction(STORE_PROJ, 'readonly');
+    const req = tx.objectStore(STORE_PROJ).get(id);
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror   = e => reject(e.target.error);
+  });
+}
+
+function dbList() {
+  return new Promise((resolve, reject) => {
+    const tx  = app.db.transaction(STORE_PROJ, 'readonly');
+    const req = tx.objectStore(STORE_PROJ).getAll();
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror   = e => reject(e.target.error);
+  });
+}
+
+function dbDelete(id) {
+  return new Promise((resolve, reject) => {
+    const tx  = app.db.transaction(STORE_PROJ, 'readwrite');
+    const req = tx.objectStore(STORE_PROJ).delete(id);
+    req.onsuccess = () => resolve();
+    req.onerror   = e => reject(e.target.error);
+  });
+}
+
+/* ─── UTILS ──────────────────────────────────────────────────────────────── */
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+function haversine(lat1, lng1, lat2, lng2) {
+  const R = 6371000; // meters
+  const φ1 = lat1 * Math.PI / 180;
+  const φ2 = lat2 * Math.PI / 180;
+  const Δφ = (lat2 - lat1) * Math.PI / 180;
+  const Δλ = (lng2 - lng1) * Math.PI / 180;
+  const a  = Math.sin(Δφ/2)**2 + Math.cos(φ1)*Math.cos(φ2)*Math.sin(Δλ/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function toast(msg, dur = 2000) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), dur);
+}
+
+function showModal(id)  { document.getElementById(id).classList.remove('hidden'); }
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+/* ─── UNDO / REDO ────────────────────────────────────────────────────────── */
+function snapshot() {
+  return JSON.stringify({ lines: app.lines, poles: app.poles, guys: app.guys, activeLineId: app.activeLineId });
+}
+
+function pushUndo() {
+  app.undoStack.push(snapshot());
+  if (app.undoStack.length > 60) app.undoStack.shift();
+  app.redoStack = [];
+  updateUndoButtons();
+}
+
+function undo() {
+  if (!app.undoStack.length) return;
+  app.redoStack.push(snapshot());
+  const s = JSON.parse(app.undoStack.pop());
+  Object.assign(app, s);
+  updateUndoButtons();
+  refreshAll();
+  dbSave();
+  toast('Undo');
+}
+
+function redo() {
+  if (!app.redoStack.length) return;
+  app.undoStack.push(snapshot());
+  const s = JSON.parse(app.redoStack.pop());
+  Object.assign(app, s);
+  updateUndoButtons();
+  refreshAll();
+  dbSave();
+  toast('Redo');
+}
+
+function updateUndoButtons() {
+  document.getElementById('btn-undo').disabled = !app.undoStack.length;
+  document.getElementById('btn-redo').disabled = !app.redoStack.length;
+}
+
+/* ─── GPS ────────────────────────────────────────────────────────────────── */
+let gpsWatcher = null;
+let lastGPS    = null;
+
+function startGPS() {
+  if (!navigator.geolocation) return;
+  gpsWatcher = navigator.geolocation.watchPosition(pos => {
+    lastGPS = pos.coords;
+    const el = document.getElementById('sb-coord');
+    if (el) el.textContent = `${lastGPS.latitude.toFixed(6)}, ${lastGPS.longitude.toFixed(6)}`;
+    const gpsEl = document.getElementById('sb-gps');
+    if (gpsEl) {
+      gpsEl.style.color = lastGPS.accuracy < 10 ? '#22c55e' : lastGPS.accuracy < 30 ? '#f5a623' : '#ef4444';
+      gpsEl.title = `Accuracy: ±${lastGPS.accuracy.toFixed(1)} m`;
+    }
+  }, err => {
+    const gpsEl = document.getElementById('sb-gps');
+    if (gpsEl) gpsEl.style.color = '#7a9ab8';
+  }, { enableHighAccuracy: true, maximumAge: 2000 });
+}
+
+/* ─── POLE NUMBERING ─────────────────────────────────────────────────────── */
+function nextPoleNum(lineId) {
+  const linePoles = app.poles.filter(p => p.lineId === lineId);
+  return linePoles.length + 1;
+}
+
+function renumberPoles(lineId) {
+  const linePoles = app.poles
+    .filter(p => p.lineId === lineId)
+    .sort((a, b) => a.seq - b.seq);
+  linePoles.forEach((p, i) => { p.seq = i + 1; });
+}
+
+/* ─── CALCULATIONS ───────────────────────────────────────────────────────── */
+function spanLength(poleA, poleB) {
+  if (!poleA || !poleB) return 0;
+  if (poleA.lat && poleA.lng && poleB.lat && poleB.lng) {
+    return haversine(parseFloat(poleA.lat), parseFloat(poleA.lng),
+                     parseFloat(poleB.lat), parseFloat(poleB.lng));
+  }
+  return 0; // no GPS
+}
+
+function lineStats(lineId) {
+  const poles = app.poles.filter(p => p.lineId === lineId).sort((a,b) => a.seq - b.seq);
+  let totalDist = 0;
+  for (let i = 1; i < poles.length; i++) {
+    totalDist += spanLength(poles[i-1], poles[i]);
+  }
+  return { poleCount: poles.length, spanCount: Math.max(0, poles.length - 1), totalDist };
+}
+
+function totalStats() {
+  let poles = 0, dist = 0;
+  app.lines.forEach(l => {
+    const s = lineStats(l.id);
+    poles += s.poleCount;
+    dist  += s.totalDist;
+  });
+  return { poles, dist };
+}
+
+/* ─── SKETCH LAYOUT ──────────────────────────────────────────────────────── */
+// Assigns screen (x, y) to each pole based on line hierarchy
+// Main line: flows vertically down from top
+// Branches: offset horizontally from their parent pole
+
+function layoutPoles() {
+  const positions = {}; // poleId -> { x, y }
+
+  // Sort lines: main line first, then branches by parentPoleId sequence
+  const mainLine = app.lines.find(l => !l.parentLineId);
+  if (!mainLine) return positions;
+
+  let branchColorIdx = 1;
+
+  function layoutLine(lineId, startX, startY) {
+    const poles = app.poles
+      .filter(p => p.lineId === lineId)
+      .sort((a, b) => a.seq - b.seq);
+
+    poles.forEach((pole, i) => {
+      const x = startX;
+      const y = startY + i * SKETCH.POLE_SPACING;
+      positions[pole.id] = { x, y };
+
+      // Find branches starting from this pole
+      const branches = app.lines.filter(l => l.parentPoleId === pole.id);
+      branches.forEach((branch, bi) => {
+        const dir   = (bi % 2 === 0) ? 1 : -1; // alternate left/right
+        const bx    = startX + dir * SKETCH.BRANCH_OFFSET * (Math.floor(bi / 2) + 1);
+        const by    = y;
+        layoutLine(branch.id, bx, by);
+      });
+    });
+  }
+
+  layoutLine(mainLine.id, SKETCH.MARGIN_LEFT, SKETCH.MARGIN_TOP);
+  return positions;
+}
+
+/* ─── CANVAS RENDER ──────────────────────────────────────────────────────── */
+let canvas, ctx;
+
+function initCanvas() {
+  canvas = document.getElementById('sketch-canvas');
+  ctx    = canvas.getContext('2d');
+  resizeCanvas();
+
+  // Pan
+  let isPanning = false, panStart = { x: 0, y: 0 };
+  canvas.addEventListener('mousedown', e => {
+    if (e.button === 1 || (e.button === 0 && !e.target.closest)) {
+      // Check if we clicked a pole first
+      const hit = hitTestPole(e);
+      if (!hit) {
+        isPanning = true;
+        panStart  = { x: e.clientX - app.canvas.panX, y: e.clientY - app.canvas.panY };
+        canvas.classList.add('grabbing');
+      }
+    }
+  });
+  canvas.addEventListener('mousemove', e => {
+    if (isPanning) {
+      app.canvas.panX = e.clientX - panStart.x;
+      app.canvas.panY = e.clientY - panStart.y;
+      render();
+    } else {
+      handleHover(e);
+    }
+  });
+  canvas.addEventListener('mouseup', e => {
+    if (isPanning) { isPanning = false; canvas.classList.remove('grabbing'); }
+    else { handleCanvasClick(e); }
+  });
+  canvas.addEventListener('mouseleave', () => {
+    isPanning = false;
+    canvas.classList.remove('grabbing');
+    hidePoleTooltip();
+    app.hoveredPoleId = null;
+  });
+
+  // Touch pan
+  let lastTouch = null;
+  canvas.addEventListener('touchstart', e => {
+    if (e.touches.length === 1) {
+      lastTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }
+  }, { passive: true });
+  canvas.addEventListener('touchmove', e => {
+    if (e.touches.length === 1 && lastTouch) {
+      const dx = e.touches[0].clientX - lastTouch.x;
+      const dy = e.touches[0].clientY - lastTouch.y;
+      app.canvas.panX += dx;
+      app.canvas.panY += dy;
+      lastTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      render();
+    }
+  }, { passive: true });
+  canvas.addEventListener('touchend', e => {
+    lastTouch = null;
+    if (e.changedTouches.length === 1) {
+      handleCanvasTap(e.changedTouches[0]);
+    }
+  });
+
+  // Zoom
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.1 : 0.9;
+    const rect   = canvas.getBoundingClientRect();
+    const mx     = e.clientX - rect.left;
+    const my     = e.clientY - rect.top;
+    app.canvas.panX = mx - (mx - app.canvas.panX) * factor;
+    app.canvas.panY = my - (my - app.canvas.panY) * factor;
+    app.canvas.zoom = Math.min(4, Math.max(0.2, app.canvas.zoom * factor));
+    render();
+  }, { passive: false });
+
+  // Right click
+  canvas.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    const hit = hitTestPole(e);
+    if (hit) showContextMenu(e.clientX, e.clientY, hit);
+  });
+}
+
+function resizeCanvas() {
+  const wrap = document.getElementById('sketch-wrap');
+  canvas.width  = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+  render();
+}
+
+function worldToScreen(wx, wy) {
+  return {
+    x: wx * app.canvas.zoom + app.canvas.panX,
+    y: wy * app.canvas.zoom + app.canvas.panY,
+  };
+}
+
+function screenToWorld(sx, sy) {
+  return {
+    x: (sx - app.canvas.panX) / app.canvas.zoom,
+    y: (sy - app.canvas.panY) / app.canvas.zoom,
+  };
+}
+
+function render() {
+  if (!ctx) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (!app.project) {
+    drawEmptyState();
+    return;
+  }
+
+  const positions = layoutPoles();
+
+  // Apply pan/zoom transform
+  ctx.save();
+  ctx.translate(app.canvas.panX, app.canvas.panY);
+  ctx.scale(app.canvas.zoom, app.canvas.zoom);
+
+  // 1. Draw conductors (spans)
+  drawConductors(positions);
+
+  // 2. Draw branch connectors
+  drawBranchConnectors(positions);
+
+  // 3. Draw guy wires & anchors
+  drawGuys(positions);
+
+  // 4. Draw poles
+  drawPoles(positions);
+
+  // 5. Draw span labels
+  drawSpanLabels(positions);
+
+  ctx.restore();
+}
+
+function drawEmptyState() {
+  ctx.fillStyle = 'rgba(74,106,136,0.3)';
+  ctx.font      = '14px Inter, system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText('Create a project to begin survey', canvas.width/2, canvas.height/2 - 16);
+  ctx.fillStyle = 'rgba(74,106,136,0.2)';
+  ctx.font      = '11px Inter, system-ui';
+  ctx.fillText('↑ Tap "Project" in the toolbar', canvas.width/2, canvas.height/2 + 8);
+}
+
+function shouldShowLine(lineType) {
+  if (app.filter === 'both')      return true;
+  if (app.filter === 'primary')   return lineType === 'primary';
+  if (app.filter === 'secondary') return lineType === 'secondary';
+  return true;
+}
+
+function lineColor(lineId) {
+  const line = app.lines.find(l => l.id === lineId);
+  return line ? line.color : '#7a9ab8';
+}
+
+function drawConductors(positions) {
+  app.lines.forEach(line => {
+    if (!shouldShowLine(line.type)) return;
+    const poles = app.poles
+      .filter(p => p.lineId === line.id)
+      .sort((a, b) => a.seq - b.seq);
+
+    ctx.strokeStyle = line.color;
+    ctx.lineWidth   = line.type === 'primary' ? 2.5 : 1.5;
+    if (line.type === 'secondary') ctx.setLineDash([6, 3]);
+    else ctx.setLineDash([]);
+
+    for (let i = 1; i < poles.length; i++) {
+      const a = positions[poles[i-1].id];
+      const b = positions[poles[i].id];
+      if (!a || !b) continue;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  });
+}
+
+function drawBranchConnectors(positions) {
+  // Draw a dashed line from parent pole to first pole of branch
+  app.lines.forEach(line => {
+    if (!line.parentPoleId || !line.parentLineId) return;
+    if (!shouldShowLine(line.type)) return;
+    const parent = app.poles.find(p => p.id === line.parentPoleId);
+    if (!parent) return;
+    const branchPoles = app.poles
+      .filter(p => p.lineId === line.id)
+      .sort((a, b) => a.seq - b.seq);
+    if (!branchPoles.length) return;
+    const pPos = positions[parent.id];
+    const bPos = positions[branchPoles[0].id];
+    if (!pPos || !bPos) return;
+
+    ctx.strokeStyle = line.color;
+    ctx.lineWidth   = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(pPos.x, pPos.y);
+    ctx.lineTo(bPos.x, bPos.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+}
+
+function drawPoles(positions) {
+  const R = SKETCH.POLE_R;
+  app.poles.forEach(pole => {
+    const line = app.lines.find(l => l.id === pole.lineId);
+    if (!line || !shouldShowLine(line.type)) return;
+    const pos = positions[pole.id];
+    if (!pos) return;
+
+    const isSelected = pole.id === app.selectedPoleId;
+    const isHovered  = pole.id === app.hoveredPoleId;
+    const isActive   = pole.lineId === app.activeLineId;
+
+    // Outer glow for selected/hovered
+    if (isSelected || isHovered) {
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, R + 5, 0, Math.PI * 2);
+      ctx.fillStyle = isSelected ? 'rgba(245,166,35,0.25)' : 'rgba(255,255,255,0.1)';
+      ctx.fill();
+    }
+
+    // Pole circle
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, R, 0, Math.PI * 2);
+    if (pole.status === 'existing') {
+      ctx.fillStyle = line.color;
+      ctx.fill();
+    } else {
+      // Proposed: hollow circle
+      ctx.fillStyle = 'var(--bg, #0f1419)' || '#0f1419';
+      ctx.fill();
+      ctx.strokeStyle = line.color;
+      ctx.lineWidth   = 2;
+      ctx.stroke();
+    }
+
+    // Selected border
+    if (isSelected) {
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, R + 2, 0, Math.PI * 2);
+      ctx.strokeStyle = '#f5a623';
+      ctx.lineWidth   = 2;
+      ctx.stroke();
+    }
+
+    // Pole number label
+    const label = pole.num || String(pole.seq);
+    ctx.fillStyle   = '#e2e8f0';
+    ctx.font        = `bold ${Math.max(9, 10 / app.canvas.zoom * app.canvas.zoom)}px Inter, system-ui`;
+    ctx.textAlign   = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, pos.x + R + 5, pos.y);
+
+    // Status dot for existing
+    if (pole.status === 'existing') {
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y - R - 4, 3, 0, Math.PI * 2);
+      ctx.fillStyle = '#22c55e';
+      ctx.fill();
+    }
+  });
+}
+
+function drawSpanLabels(positions) {
+  app.lines.forEach(line => {
+    if (!shouldShowLine(line.type)) return;
+    const poles = app.poles
+      .filter(p => p.lineId === line.id)
+      .sort((a, b) => a.seq - b.seq);
+
+    for (let i = 1; i < poles.length; i++) {
+      const a = positions[poles[i-1].id];
+      const b = positions[poles[i].id];
+      if (!a || !b) continue;
+
+      const dist = spanLength(poles[i-1], poles[i]);
+      if (dist <= 0) continue;
+
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      const label = dist < 1000 ? `${dist.toFixed(0)} m` : `${(dist/1000).toFixed(2)} km`;
+
+      ctx.fillStyle   = 'rgba(26,35,50,0.85)';
+      const tw = ctx.measureText(label).width;
+      ctx.fillRect(mx - tw/2 - 4, my - 8, tw + 8, 14);
+
+      ctx.fillStyle   = '#7a9ab8';
+      ctx.font        = '9px Inter, system-ui';
+      ctx.textAlign   = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, mx, my);
+    }
+  });
+}
+
+function drawGuys(positions) {
+  app.guys.forEach(guy => {
+    const pole = app.poles.find(p => p.id === guy.poleId);
+    if (!pole) return;
+    const line = app.lines.find(l => l.id === pole.lineId);
+    if (!line || !shouldShowLine(line.type)) return;
+
+    const pos = positions[pole.id];
+    if (!pos) return;
+
+    const angleRad = (guy.angleDeg - 90) * Math.PI / 180;
+    const anchorX  = pos.x + Math.cos(angleRad) * guy.anchorDist;
+    const anchorY  = pos.y + Math.sin(angleRad) * guy.anchorDist;
+
+    // Guy wire line
+    ctx.beginPath();
+    ctx.moveTo(pos.x, pos.y);
+    ctx.lineTo(anchorX, anchorY);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth   = 1.5;
+    ctx.setLineDash([3, 2]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Anchor symbol — deadman T
+    const aAngle = angleRad + Math.PI / 2;
+    ctx.save();
+    ctx.translate(anchorX, anchorY);
+    ctx.rotate(angleRad);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth   = 2;
+    // Stem
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 10);
+    ctx.stroke();
+    // Cross
+    ctx.beginPath();
+    ctx.moveTo(-8, 10);
+    ctx.lineTo(8, 10);
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+/* ─── HIT TESTING ────────────────────────────────────────────────────────── */
+function hitTestPole(e) {
+  const rect = canvas.getBoundingClientRect();
+  const sx   = e.clientX - rect.left;
+  const sy   = e.clientY - rect.top;
+  const w    = screenToWorld(sx, sy);
+  const positions = layoutPoles();
+  const R    = SKETCH.POLE_R + 6; // slightly larger hit area
+
+  for (const pole of app.poles) {
+    const pos = positions[pole.id];
+    if (!pos) continue;
+    const dx = w.x - pos.x;
+    const dy = w.y - pos.y;
+    if (dx*dx + dy*dy <= R*R) return pole;
+  }
+  return null;
+}
+
+function hitTestPoleXY(sx, sy) {
+  const w    = screenToWorld(sx, sy);
+  const positions = layoutPoles();
+  const R    = SKETCH.POLE_R + 8;
+  for (const pole of app.poles) {
+    const pos = positions[pole.id];
+    if (!pos) continue;
+    const dx = w.x - pos.x;
+    const dy = w.y - pos.y;
+    if (dx*dx + dy*dy <= R*R) return pole;
+  }
+  return null;
+}
+
+/* ─── HOVER & TOOLTIP ────────────────────────────────────────────────────── */
+function handleHover(e) {
+  const hit = hitTestPole(e);
+  const prevHover = app.hoveredPoleId;
+  app.hoveredPoleId = hit ? hit.id : null;
+  if (prevHover !== app.hoveredPoleId) render();
+
+  if (hit) {
+    showPoleTooltip(hit, e.clientX, e.clientY);
+  } else {
+    hidePoleTooltip();
+  }
+}
+
+function showPoleTooltip(pole, cx, cy) {
+  const tip = document.getElementById('pole-tooltip');
+  tip.classList.remove('hidden');
+
+  const line = app.lines.find(l => l.id === pole.lineId);
+  const poles = app.poles.filter(p => p.lineId === pole.lineId).sort((a,b) => a.seq - b.seq);
+  const idx   = poles.findIndex(p => p.id === pole.id);
+  let spanTxt = '—';
+  if (idx > 0) {
+    const d = spanLength(poles[idx-1], pole);
+    spanTxt = d > 0 ? `${d.toFixed(0)} m` : '— (no GPS)';
+  }
+  const gpsTxt = pole.lat ? `${parseFloat(pole.lat).toFixed(5)}, ${parseFloat(pole.lng).toFixed(5)}` : '—';
+
+  document.getElementById('tip-name').textContent   = pole.num || `P${pole.seq}`;
+  document.getElementById('tip-type').textContent   = pole.type.charAt(0).toUpperCase() + pole.type.slice(1);
+  document.getElementById('tip-status').textContent = pole.status.charAt(0).toUpperCase() + pole.status.slice(1);
+  document.getElementById('tip-span').textContent   = spanTxt;
+  document.getElementById('tip-gps').textContent    = gpsTxt;
+
+  // Position tooltip
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  let tx = cx + 14, ty = cy - 10;
+  if (tx + tw > window.innerWidth - 10) tx = cx - tw - 10;
+  if (ty + th > window.innerHeight - 10) ty = cy - th;
+  tip.style.left = tx + 'px';
+  tip.style.top  = ty + 'px';
+}
+
+function hidePoleTooltip() {
+  document.getElementById('pole-tooltip').classList.add('hidden');
+}
+
+/* ─── CANVAS CLICK HANDLERS ─────────────────────────────────────────────── */
+let lastTapTime = 0;
+
+function handleCanvasClick(e) {
+  const hit = hitTestPole(e);
+  if (hit) {
+    // Single click: select pole
+    app.selectedPoleId = hit.id;
+    render();
+    updateStatusBar();
+  } else {
+    // Click empty: deselect
+    app.selectedPoleId = null;
+    render();
+  }
+  closeContextMenu();
+}
+
+function handleCanvasTap(touch) {
+  const rect = canvas.getBoundingClientRect();
+  const hit  = hitTestPoleXY(touch.clientX - rect.left, touch.clientY - rect.top);
+
+  const now = Date.now();
+  const dbl = (now - lastTapTime) < 300;
+  lastTapTime = now;
+
+  if (hit) {
+    app.selectedPoleId = hit.id;
+    render();
+    if (dbl) openEditPole(hit.id);
+  } else {
+    app.selectedPoleId = null;
+    render();
+  }
+}
+
+/* ─── CONTEXT MENU ───────────────────────────────────────────────────────── */
+function showContextMenu(cx, cy, pole) {
+  app.selectedPoleId = pole.id;
+  render();
+
+  const menu = document.getElementById('ctx-menu');
+  menu.innerHTML = `
+    <div class="ctx-label">${pole.num || 'Pole ' + pole.seq} · ${pole.type}</div>
+    <div class="ctx-item" data-action="edit">✏️ Edit Pole</div>
+    <div class="ctx-item" data-action="insert-before">⬆ Insert Pole Before</div>
+    <div class="ctx-item" data-action="insert-after">⬇ Insert Pole After</div>
+    <div class="ctx-item" data-action="branch">↳ Create Branch Here</div>
+    <div class="ctx-item" data-action="add-guy">⚡ Add Guy Wire</div>
+    <div class="ctx-sep"></div>
+    <div class="ctx-item danger" data-action="delete">🗑 Delete Pole</div>
+  `;
+
+  menu.querySelectorAll('.ctx-item').forEach(item => {
+    item.addEventListener('click', () => {
+      closeContextMenu();
+      handleContextAction(item.dataset.action, pole);
+    });
+  });
+
+  menu.classList.remove('hidden');
+  const mw = 190, mh = 200;
+  let mx = Math.min(cx, window.innerWidth - mw - 8);
+  let my = Math.min(cy, window.innerHeight - mh - 8);
+  menu.style.left = mx + 'px';
+  menu.style.top  = my + 'px';
+}
+
+function closeContextMenu() {
+  document.getElementById('ctx-menu').classList.add('hidden');
+}
+
+function handleContextAction(action, pole) {
+  switch (action) {
+    case 'edit':         openEditPole(pole.id); break;
+    case 'insert-before': openInsertPole(pole.id, 'before'); break;
+    case 'insert-after':  openInsertPole(pole.id, 'after');  break;
+    case 'branch':       openBranchModal(pole.id); break;
+    case 'add-guy':      addGuyToPole(pole.id); break;
+    case 'delete':       deletePole(pole.id); break;
+  }
+}
+
+/* ─── ADD POLE ───────────────────────────────────────────────────────────── */
+function openAddPole() {
+  if (!app.activeLineId) { toast('Select a line first'); return; }
+  app.insertAfterPoleId  = null;
+  app.insertBeforePoleId = null;
+  app.editPoleId         = null;
+
+  const line = app.lines.find(l => l.id === app.activeLineId);
+  const num  = nextPoleNum(app.activeLineId);
+
+  document.getElementById('modal-pole-title').textContent = 'Add Pole';
+  document.getElementById('pole-num').value       = '';
+  document.getElementById('pole-num').placeholder = `P${num} (auto)`;
+  document.getElementById('pole-status').value    = 'proposed';
+  document.getElementById('pole-height').value    = '';
+  document.getElementById('pole-class').value     = '';
+  document.getElementById('pole-material').value  = '';
+  document.getElementById('pole-remarks').value   = '';
+  document.getElementById('pole-elev').value      = '';
+  document.getElementById('gps-status').textContent = '';
+
+  // Set type to match line type
+  setTypeToggle('pole-type-toggle', line ? line.type : 'primary');
+
+  // Pre-fill GPS
+  if (lastGPS) {
+    document.getElementById('pole-lat').value = lastGPS.latitude.toFixed(7);
+    document.getElementById('pole-lng').value = lastGPS.longitude.toFixed(7);
+    document.getElementById('pole-elev').value = lastGPS.altitude ? lastGPS.altitude.toFixed(1) : '';
+    document.getElementById('gps-status').textContent = `±${lastGPS.accuracy.toFixed(1)} m accuracy`;
+    document.getElementById('gps-status').style.color = lastGPS.accuracy < 10 ? '#22c55e' : '#f5a623';
+  } else {
+    document.getElementById('pole-lat').value = '';
+    document.getElementById('pole-lng').value = '';
+    document.getElementById('gps-status').textContent = 'GPS not available';
+  }
+
+  showModal('modal-pole');
+  document.getElementById('pole-num').focus();
+}
+
+function openInsertPole(poleId, dir) {
+  if (dir === 'before') { app.insertBeforePoleId = poleId; app.insertAfterPoleId = null; }
+  else                  { app.insertAfterPoleId  = poleId; app.insertBeforePoleId = null; }
+  const pole = app.poles.find(p => p.id === poleId);
+  document.getElementById('modal-pole-title').textContent = `Insert Pole ${dir === 'before' ? 'Before' : 'After'} ${pole.num || 'P'+pole.seq}`;
+  document.getElementById('pole-num').value       = '';
+  document.getElementById('pole-num').placeholder = '(auto)';
+  document.getElementById('pole-status').value    = 'proposed';
+  document.getElementById('pole-height').value    = '';
+  document.getElementById('pole-class').value     = '';
+  document.getElementById('pole-material').value  = '';
+  document.getElementById('pole-remarks').value   = '';
+  document.getElementById('pole-elev').value      = '';
+  document.getElementById('gps-status').textContent = '';
+  setTypeToggle('pole-type-toggle', pole.type);
+  if (lastGPS) {
+    document.getElementById('pole-lat').value = lastGPS.latitude.toFixed(7);
+    document.getElementById('pole-lng').value = lastGPS.longitude.toFixed(7);
+    document.getElementById('pole-elev').value = lastGPS.altitude ? lastGPS.altitude.toFixed(1) : '';
+  }
+  showModal('modal-pole');
+}
+
+function savePole() {
+  const lineId = app.activeLineId;
+  if (!lineId) return;
+
+  const poleType = getTypeToggleVal('pole-type-toggle');
+  const lat = document.getElementById('pole-lat').value.trim();
+  const lng = document.getElementById('pole-lng').value.trim();
+
+  pushUndo();
+
+  const pole = {
+    id:       uid(),
+    lineId:   lineId,
+    seq:      0,       // will be set below
+    num:      document.getElementById('pole-num').value.trim() || null,
+    type:     poleType,
+    status:   document.getElementById('pole-status').value,
+    lat:      lat || null,
+    lng:      lng || null,
+    elev:     document.getElementById('pole-elev').value.trim() || null,
+    poleClass: document.getElementById('pole-class').value,
+    height:   document.getElementById('pole-height').value,
+    material: document.getElementById('pole-material').value,
+    remarks:  document.getElementById('pole-remarks').value.trim(),
+  };
+
+  if (app.insertAfterPoleId) {
+    // Insert after: shift seqs
+    const refPole = app.poles.find(p => p.id === app.insertAfterPoleId);
+    app.poles
+      .filter(p => p.lineId === lineId && p.seq > refPole.seq)
+      .forEach(p => p.seq++);
+    pole.seq = refPole.seq + 1;
+    app.poles.push(pole);
+    renumberPoles(lineId);
+  } else if (app.insertBeforePoleId) {
+    const refPole = app.poles.find(p => p.id === app.insertBeforePoleId);
+    app.poles
+      .filter(p => p.lineId === lineId && p.seq >= refPole.seq)
+      .forEach(p => p.seq++);
+    pole.seq = refPole.seq;
+    app.poles.push(pole);
+    renumberPoles(lineId);
+  } else {
+    // Append to end
+    const linePoles = app.poles.filter(p => p.lineId === lineId);
+    pole.seq = linePoles.length + 1;
+    app.poles.push(pole);
+  }
+
+  // Auto-number pole label if blank
+  if (!pole.num) {
+    const linePoles = app.poles.filter(p => p.lineId === lineId).sort((a,b) => a.seq - b.seq);
+    const idx = linePoles.findIndex(p => p.id === pole.id);
+    pole.num = `P${idx + 1}`;
+  }
+
+  closeModal('modal-pole');
+  refreshAll();
+  dbSave();
+  toast(`Pole ${pole.num} added`);
+}
+
+/* ─── EDIT POLE ──────────────────────────────────────────────────────────── */
+function openEditPole(poleId) {
+  const pole = app.poles.find(p => p.id === poleId);
+  if (!pole) return;
+  app.editPoleId = poleId;
+
+  const body = document.getElementById('edit-pole-body');
+  body.innerHTML = `
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Pole No.</label>
+        <input class="form-control" id="ep-num" type="text" value="${pole.num || ''}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Status</label>
+        <select class="form-control" id="ep-status">
+          <option value="proposed" ${pole.status==='proposed'?'selected':''}>Proposed</option>
+          <option value="existing" ${pole.status==='existing'?'selected':''}>Existing</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Pole Type</label>
+      <div class="type-toggle" id="ep-type-toggle">
+        <div class="type-opt primary ${pole.type==='primary'?'selected':''}" data-val="primary">Primary</div>
+        <div class="type-opt secondary ${pole.type==='secondary'?'selected':''}" data-val="secondary">Secondary</div>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Class</label>
+        <select class="form-control" id="ep-class">
+          <option value="">—</option>
+          ${['Class 1','Class 2','Class 3','Class 4','Class 5','Class 6','Class 7']
+            .map(c=>`<option ${pole.poleClass===c?'selected':''}>${c}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Height (m)</label>
+        <input class="form-control" id="ep-height" type="number" value="${pole.height||''}">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Material</label>
+      <select class="form-control" id="ep-material">
+        <option value="">—</option>
+        ${['Wood','Concrete (Spun)','Concrete (Rectangular)','Steel','Fiberglass','Bamboo']
+          .map(m=>`<option ${pole.material===m?'selected':''}>${m}</option>`).join('')}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">GPS Coordinate</label>
+      <div style="display:flex;gap:6px">
+        <input class="form-control" id="ep-lat" type="text" placeholder="Latitude" value="${pole.lat||''}" style="flex:1">
+        <input class="form-control" id="ep-lng" type="text" placeholder="Longitude" value="${pole.lng||''}" style="flex:1">
+        <button class="btn btn-success" id="ep-gps-btn" style="padding:0 10px;border-radius:6px;font-size:12px">📍</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Elevation (m)</label>
+      <input class="form-control" id="ep-elev" type="text" value="${pole.elev||''}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Remarks</label>
+      <textarea class="form-control" id="ep-remarks" rows="2">${pole.remarks||''}</textarea>
+    </div>
+  `;
+
+  // Initialize type toggle
+  initTypeToggle(body.querySelector('#ep-type-toggle'));
+
+  // GPS capture
+  body.querySelector('#ep-gps-btn').addEventListener('click', () => {
+    if (!lastGPS) { toast('GPS not available'); return; }
+    document.getElementById('ep-lat').value  = lastGPS.latitude.toFixed(7);
+    document.getElementById('ep-lng').value  = lastGPS.longitude.toFixed(7);
+    document.getElementById('ep-elev').value = lastGPS.altitude ? lastGPS.altitude.toFixed(1) : '';
+    toast('GPS captured');
+  });
+
+  showModal('modal-edit-pole');
+}
+
+function updatePole() {
+  const pole = app.poles.find(p => p.id === app.editPoleId);
+  if (!pole) return;
+  pushUndo();
+
+  pole.num      = document.getElementById('ep-num').value.trim() || pole.num;
+  pole.status   = document.getElementById('ep-status').value;
+  pole.type     = getTypeToggleVal('ep-type-toggle');
+  pole.poleClass = document.getElementById('ep-class').value;
+  pole.height   = document.getElementById('ep-height').value;
+  pole.material = document.getElementById('ep-material').value;
+  pole.lat      = document.getElementById('ep-lat').value.trim() || null;
+  pole.lng      = document.getElementById('ep-lng').value.trim() || null;
+  pole.elev     = document.getElementById('ep-elev').value.trim() || null;
+  pole.remarks  = document.getElementById('ep-remarks').value.trim();
+
+  closeModal('modal-edit-pole');
+  refreshAll();
+  dbSave();
+  toast(`Pole ${pole.num} updated`);
+}
+
+function deletePole(poleId) {
+  const pole = app.poles.find(p => p.id === poleId);
+  if (!pole) return;
+  if (!confirm(`Delete pole ${pole.num || 'P'+pole.seq}? This cannot be undone easily.`)) return;
+  pushUndo();
+
+  app.poles = app.poles.filter(p => p.id !== poleId);
+  app.guys  = app.guys.filter(g => g.poleId !== poleId);
+
+  // Check if any branch starts from this pole — orphan or delete them
+  app.lines.forEach(l => {
+    if (l.parentPoleId === poleId) {
+      l.parentPoleId = null; // detach (poles remain)
+    }
+  });
+
+  renumberPoles(pole.lineId);
+  refreshAll();
+  dbSave();
+  toast(`Pole deleted`);
+}
+
+/* ─── BRANCHES ───────────────────────────────────────────────────────────── */
+function openBranchModal(fromPoleId) {
+  if (!fromPoleId && !app.selectedPoleId) {
+    toast('Select a pole first'); return;
+  }
+  const pid = fromPoleId || app.selectedPoleId;
+  const pole = app.poles.find(p => p.id === pid);
+  if (!pole) return;
+
+  const existingBranches = app.lines.filter(l => l.parentLineId).length;
+  const autoName = `Branch ${String.fromCharCode(65 + existingBranches)}`; // A, B, C...
+
+  document.getElementById('branch-from-label').textContent = pole.num || `P${pole.seq}`;
+  document.getElementById('branch-name-input').value = autoName;
+  setTypeToggle('branch-type-toggle', 'primary');
+
+  // Store for confirmation
+  document._branchFromPoleId = pid;
+  showModal('modal-branch');
+}
+
+function createBranch() {
+  const fromPoleId = document._branchFromPoleId;
+  const pole = app.poles.find(p => p.id === fromPoleId);
+  if (!pole) return;
+
+  const name = document.getElementById('branch-name-input').value.trim();
+  if (!name) { toast('Enter a branch name'); return; }
+  const type  = getTypeToggleVal('branch-type-toggle');
+  const color = LINE_COLORS[app.lines.length % LINE_COLORS.length];
+
+  pushUndo();
+
+  const branch = {
+    id:           uid(),
+    name,
+    type,
+    color,
+    parentLineId: pole.lineId,
+    parentPoleId: fromPoleId,
+    order:        app.lines.length,
+  };
+
+  app.lines.push(branch);
+  app.activeLineId = branch.id;
+
+  closeModal('modal-branch');
+  refreshAll();
+  dbSave();
+  toast(`Branch "${name}" created`);
+}
+
+/* ─── GUY WIRES ──────────────────────────────────────────────────────────── */
+function addGuyToPole(poleId) {
+  const pole = app.poles.find(p => p.id === poleId);
+  if (!pole) return;
+  pushUndo();
+
+  // Default guy: angle 225° (back-left diagonal), length 50 units
+  const existingGuys = app.guys.filter(g => g.poleId === poleId);
+  const angles = [225, 315, 135, 45]; // cycle through default angles
+  const angleDeg = angles[existingGuys.length % angles.length];
+
+  app.guys.push({
+    id:            uid(),
+    poleId,
+    angleDeg,
+    anchorDist:    SKETCH.GUY_LEN,
+    anchorAngleDeg: angleDeg,
+  });
+
+  refreshAll();
+  dbSave();
+  toast(`Guy wire added to ${pole.num || 'P'+pole.seq}`);
+}
+
+/* ─── PROJECT MANAGEMENT ─────────────────────────────────────────────────── */
+function openNewProject() {
+  document.getElementById('proj-name-input').value = '';
+  document.getElementById('proj-loc-input').value  = '';
+  setTypeToggle('main-line-type', 'primary');
+  showModal('modal-project');
+  document.getElementById('proj-name-input').focus();
+}
+
+function createProject() {
+  const name = document.getElementById('proj-name-input').value.trim();
+  if (!name) { toast('Enter a project name'); return; }
+  const loc  = document.getElementById('proj-loc-input').value.trim();
+  const type = getTypeToggleVal('main-line-type');
+
+  // Clear state
+  app.project      = { id: uid(), name, location: loc, createdAt: Date.now() };
+  app.lines        = [];
+  app.poles        = [];
+  app.guys         = [];
+  app.undoStack    = [];
+  app.redoStack    = [];
+  app.selectedPoleId = null;
+
+  // Create main line
+  const mainLine = {
+    id:           uid(),
+    name:         'Main Line',
+    type,
+    color:        LINE_COLORS[0],
+    parentLineId: null,
+    parentPoleId: null,
+    order:        0,
+  };
+  app.lines.push(mainLine);
+  app.activeLineId = mainLine.id;
+
+  closeModal('modal-project');
+  refreshAll();
+  dbSave();
+  toast(`Project "${name}" created`);
+}
+
+/* ─── UI REFRESH ─────────────────────────────────────────────────────────── */
+function refreshAll() {
+  renderSidebar();
+  updateStatusBar();
+  updateToolbarState();
+  render();
+}
+
+function renderSidebar() {
+  const projName = app.project ? app.project.name : '— No Project —';
+  document.getElementById('proj-name-display').textContent = projName;
+  document.getElementById('proj-label-top').textContent    = projName;
+
+  const list = document.getElementById('lines-list');
+  list.innerHTML = '';
+
+  app.lines.forEach(line => {
+    const stats  = lineStats(line.id);
+    const isActive = line.id === app.activeLineId;
+    const div    = document.createElement('div');
+    div.className = `line-item${isActive ? ' active' : ''}`;
+    div.style.paddingLeft = line.parentLineId ? '24px' : '12px';
+    div.innerHTML = `
+      <div class="line-dot" style="background:${line.color}"></div>
+      <div class="line-info">
+        <div class="line-name">${line.name}</div>
+        <div class="line-meta">${line.type} · ${stats.poleCount}P · ${stats.totalDist.toFixed(0)}m</div>
+      </div>
+      <div class="line-badge">${line.parentLineId ? '↳' : '●'}</div>
+      ${line.parentLineId ? `<button class="line-del" data-lid="${line.id}" title="Delete branch">✕</button>` : ''}
+    `;
+    div.addEventListener('click', e => {
+      if (e.target.classList.contains('line-del')) return;
+      app.activeLineId = line.id;
+      refreshAll();
+    });
+    const delBtn = div.querySelector('.line-del');
+    if (delBtn) {
+      delBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        deleteLine(line.id);
+      });
+    }
+    list.appendChild(div);
+  });
+
+  // Stats
+  const activeStats = app.activeLineId ? lineStats(app.activeLineId) : { poleCount: 0, totalDist: 0 };
+  const allStats    = totalStats();
+
+  const activeLine  = app.lines.find(l => l.id === app.activeLineId);
+  document.getElementById('stat-active-line').textContent = activeLine ? activeLine.name : '—';
+  document.getElementById('stat-poles').textContent       = allStats.poles;
+  document.getElementById('stat-length').textContent      = allStats.dist >= 1000
+    ? `${(allStats.dist/1000).toFixed(2)} km`
+    : `${allStats.dist.toFixed(0)} m`;
+  document.getElementById('stat-lines').textContent       = app.lines.length;
+}
+
+function updateStatusBar() {
+  const line = app.lines.find(l => l.id === app.activeLineId);
+  const s    = app.activeLineId ? lineStats(app.activeLineId) : { poleCount: 0, spanCount: 0, totalDist: 0 };
+
+  document.getElementById('sb-line').textContent  = line ? line.name : '—';
+  document.getElementById('sb-poles').textContent = s.poleCount;
+  document.getElementById('sb-spans').textContent = s.spanCount;
+  document.getElementById('sb-dist').textContent  = s.totalDist >= 1000
+    ? `${(s.totalDist/1000).toFixed(2)} km`
+    : `${s.totalDist.toFixed(0)} m`;
+}
+
+function updateToolbarState() {
+  const hasProj = !!app.project;
+  document.getElementById('btn-add-pole').disabled   = !hasProj || !app.activeLineId;
+  document.getElementById('btn-add-branch').disabled = !hasProj || !app.selectedPoleId;
+  document.getElementById('btn-add-guy').disabled    = !hasProj || !app.selectedPoleId;
+}
+
+function deleteLine(lineId) {
+  const line = app.lines.find(l => l.id === lineId);
+  if (!line || !line.parentLineId) { toast('Cannot delete main line'); return; }
+  if (!confirm(`Delete branch "${line.name}" and all its poles?`)) return;
+  pushUndo();
+
+  // Remove all poles on this branch
+  const poleIds = app.poles.filter(p => p.lineId === lineId).map(p => p.id);
+  app.poles = app.poles.filter(p => p.lineId !== lineId);
+  app.guys  = app.guys.filter(g => !poleIds.includes(g.poleId));
+
+  // Remove sub-branches
+  app.lines = app.lines.filter(l => l.id !== lineId && l.parentLineId !== lineId);
+
+  if (app.activeLineId === lineId) {
+    app.activeLineId = app.lines[0]?.id || null;
+  }
+  refreshAll();
+  dbSave();
+  toast(`Branch "${line.name}" deleted`);
+}
+
+/* ─── FIT TO SCREEN ──────────────────────────────────────────────────────── */
+function fitToScreen() {
+  if (!app.poles.length) return;
+  const positions = layoutPoles();
+  const xs = Object.values(positions).map(p => p.x);
+  const ys = Object.values(positions).map(p => p.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const pw = canvas.width, ph = canvas.height;
+  const contentW = maxX - minX + 80, contentH = maxY - minY + 80;
+  const scaleX = pw / contentW, scaleY = ph / contentH;
+  const zoom   = Math.min(scaleX, scaleY, 2);
+  app.canvas.zoom = zoom;
+  app.canvas.panX = (pw - contentW * zoom) / 2 - minX * zoom + 40 * zoom;
+  app.canvas.panY = (ph - contentH * zoom) / 2 - minY * zoom + 40 * zoom;
+  render();
+}
+
+/* ─── TYPE TOGGLE HELPERS ────────────────────────────────────────────────── */
+function initTypeToggle(container) {
+  if (!container) return;
+  container.querySelectorAll('.type-opt').forEach(opt => {
+    opt.addEventListener('click', () => {
+      container.querySelectorAll('.type-opt').forEach(o => o.classList.remove('selected'));
+      opt.classList.add('selected');
+    });
+  });
+}
+
+function setTypeToggle(containerId, val) {
+  const c = document.getElementById(containerId);
+  if (!c) return;
+  c.querySelectorAll('.type-opt').forEach(o => {
+    o.classList.toggle('selected', o.dataset.val === val);
+  });
+}
+
+function getTypeToggleVal(containerId) {
+  const c = document.getElementById(containerId);
+  if (!c) return 'primary';
+  const sel = c.querySelector('.type-opt.selected');
+  return sel ? sel.dataset.val : 'primary';
+}
+
+/* ─── SKETCH FILTER ──────────────────────────────────────────────────────── */
+function initFilterButtons() {
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      app.filter = btn.dataset.filter;
+      render();
+    });
+  });
+}
+
+/* ─── GPS CAPTURE BUTTON (Add Pole modal) ────────────────────────────────── */
+function initGPSCapture() {
+  document.getElementById('btn-gps-capture').addEventListener('click', () => {
+    if (!lastGPS) {
+      navigator.geolocation.getCurrentPosition(pos => {
+        lastGPS = pos.coords;
+        document.getElementById('pole-lat').value = lastGPS.latitude.toFixed(7);
+        document.getElementById('pole-lng').value = lastGPS.longitude.toFixed(7);
+        document.getElementById('pole-elev').value = lastGPS.altitude ? lastGPS.altitude.toFixed(1) : '';
+        document.getElementById('gps-status').textContent = `±${lastGPS.accuracy.toFixed(1)} m`;
+        document.getElementById('gps-status').style.color = '#22c55e';
+        toast('GPS captured');
+      }, () => toast('GPS error'), { enableHighAccuracy: true });
+    } else {
+      document.getElementById('pole-lat').value = lastGPS.latitude.toFixed(7);
+      document.getElementById('pole-lng').value = lastGPS.longitude.toFixed(7);
+      document.getElementById('pole-elev').value = lastGPS.altitude ? lastGPS.altitude.toFixed(1) : '';
+      document.getElementById('gps-status').textContent = `±${lastGPS.accuracy.toFixed(1)} m`;
+      document.getElementById('gps-status').style.color = '#22c55e';
+      toast('GPS captured');
+    }
+  });
+}
+
+/* ─── MODAL CLOSE BUTTONS ────────────────────────────────────────────────── */
+function initModalCloseButtons() {
+  document.querySelectorAll('[data-close]').forEach(btn => {
+    btn.addEventListener('click', () => closeModal(btn.dataset.close));
+  });
+  // Close on overlay click
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', e => {
+      if (e.target === overlay) closeModal(overlay.id);
+    });
+  });
+}
+
+/* ─── KEYBOARD SHORTCUTS ─────────────────────────────────────────────────── */
+function initKeyboard() {
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+    if (e.ctrlKey || e.metaKey) {
+      if (e.key === 'z') { e.preventDefault(); undo(); }
+      if (e.key === 'y') { e.preventDefault(); redo(); }
+    }
+    if (e.key === 'Escape') {
+      closeContextMenu();
+      hidePoleTooltip();
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (app.selectedPoleId) deletePole(app.selectedPoleId);
+    }
+    if (e.key === 'f' || e.key === 'F') fitToScreen();
+  });
+}
+
+/* ─── MAIN TOOLBAR EVENT HANDLERS ───────────────────────────────────────── */
+function initToolbar() {
+  document.getElementById('btn-new-proj').addEventListener('click', openNewProject);
+  document.getElementById('btn-add-pole').addEventListener('click', openAddPole);
+  document.getElementById('btn-add-branch').addEventListener('click', () => {
+    if (app.selectedPoleId) openBranchModal(app.selectedPoleId);
+    else toast('Select a pole first to create a branch');
+  });
+  document.getElementById('btn-add-guy').addEventListener('click', () => {
+    if (app.selectedPoleId) addGuyToPole(app.selectedPoleId);
+    else toast('Select a pole first to add a guy wire');
+  });
+  document.getElementById('btn-undo').addEventListener('click', undo);
+  document.getElementById('btn-redo').addEventListener('click', redo);
+  document.getElementById('btn-fit').addEventListener('click', fitToScreen);
+
+  document.getElementById('btn-create-proj').addEventListener('click', createProject);
+  document.getElementById('btn-create-branch').addEventListener('click', createBranch);
+  document.getElementById('btn-save-pole').addEventListener('click', savePole);
+  document.getElementById('btn-update-pole').addEventListener('click', updatePole);
+  document.getElementById('btn-delete-pole').addEventListener('click', () => {
+    if (app.editPoleId) { closeModal('modal-edit-pole'); deletePole(app.editPoleId); }
+  });
+}
+
+/* ─── TYPE TOGGLE INITIALISATION (static modals) ────────────────────────── */
+function initStaticToggles() {
+  ['main-line-type','pole-type-toggle','branch-type-toggle'].forEach(id => {
+    initTypeToggle(document.getElementById(id));
+  });
+}
+
+/* ─── RESIZE ─────────────────────────────────────────────────────────────── */
+function initResize() {
+  const obs = new ResizeObserver(() => { resizeCanvas(); });
+  obs.observe(document.getElementById('sketch-wrap'));
+}
+
+/* ─── BOOT ───────────────────────────────────────────────────────────────── */
+async function boot() {
+  // Open DB
+  try { app.db = await dbOpen(); } catch(e) { console.error('DB error', e); }
+
+  // Init canvas
+  initCanvas();
+  initResize();
+
+  // Init UI
+  initToolbar();
+  initModalCloseButtons();
+  initStaticToggles();
+  initFilterButtons();
+  initGPSCapture();
+  initKeyboard();
+
+  // GPS
+  startGPS();
+
+  // Load last project if exists
+  if (app.db) {
+    const all = await dbList();
+    if (all && all.length) {
+      const last = all.sort((a, b) => (b.savedAt||0) - (a.savedAt||0))[0];
+      app.project  = last.project;
+      app.lines    = last.lines    || [];
+      app.poles    = last.poles    || [];
+      app.guys     = last.guys     || [];
+      app.activeLineId = app.lines[0]?.id || null;
+    }
+  }
+
+  render();
+  refreshAll();
+  updateUndoButtons();
+
+  // Keyboard shortcut hint
+  setTimeout(() => {
+    if (!app.project) toast('Tap "Project" to start a new survey', 3000);
+  }, 800);
+}
+
+boot();
+</script>
+</body>
+</html>
